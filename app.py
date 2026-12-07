@@ -110,13 +110,12 @@ def render_model_explorer(results: dict) -> None:
 
     st.caption(f"**Best Hyperparameters (5-fold CV)**: `{m['Best Params']}`")
 
-    c1, c2, c3, c4, c5, c6 = st.columns(6)
+    c1, c2, c3, c4, c5 = st.columns(5)
     c1.metric("Accuracy", f"{m['Accuracy']:.3f}")
     c2.metric("Precision", f"{m['Precision']:.3f}")
     c3.metric("Recall", f"{m['Recall']:.3f}")
     c4.metric("F1-score", f"{m['F1-score']:.3f}")
-    c5.metric("ROC-AUC", f"{m['ROC-AUC']:.3f}")
-    c6.metric("Train Time", f"{m['Training Time (s)']}s")
+    c5.metric("Train Time", f"{m['Training Time (s)']}s")
 
     gap = m["Overfit Gap (F1)"]
     if gap > 0.10:
@@ -139,18 +138,25 @@ def render_model_explorer(results: dict) -> None:
         st.plotly_chart(fig_cm, width="stretch")
 
     with right:
-        st.subheader("ROC Curve")
-        fpr = m["ROC Curve"]["fpr"]
-        tpr = m["ROC Curve"]["tpr"]
-        fig_roc = go.Figure()
-        fig_roc.add_trace(go.Scatter(x=fpr, y=tpr, mode="lines", name=f"{model_name} (AUC = {m['ROC-AUC']:.3f})", line=dict(width=3, color="#2E86AB")))
-        fig_roc.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Random Baseline", line=dict(dash="dash", color="gray")))
-        fig_roc.update_layout(
-            xaxis_title="False Positive Rate",
-            yaxis_title="True Positive Rate",
-            height=380,
+        st.subheader("Train vs Test Generalization")
+        gen_df = pd.DataFrame(
+            {
+                "Split": ["Train", "Test", "Train", "Test"],
+                "Metric": ["Accuracy", "Accuracy", "F1-score", "F1-score"],
+                "Score": [m["Train Accuracy"], m["Accuracy"], m["Train F1"], m["F1-score"]],
+            }
         )
-        st.plotly_chart(fig_roc, width="stretch")
+        fig_gen = px.bar(
+            gen_df,
+            x="Metric",
+            y="Score",
+            color="Split",
+            barmode="group",
+            text_auto=".3f",
+            color_discrete_map={"Train": "#2E86AB", "Test": "#E05A47"},
+        )
+        fig_gen.update_layout(height=380, yaxis_range=[0, 1.0])
+        st.plotly_chart(fig_gen, width="stretch")
 
     with st.expander("Classification Report"):
         report_df = pd.DataFrame(m["Classification Report Dict"]).transpose()
@@ -164,26 +170,26 @@ def render_model_comparison(results: dict, comparison_df: pd.DataFrame) -> str:
     preset = st.radio(
         "Selection Criteria Profile",
         [
-            "Balanced (Recommended: F1 + ROC-AUC + Recall)",
+            "Balanced (Recommended: F1 + Recall + Accuracy)",
             "Maximize F1-score",
             "Maximize Recall (Catch Maximum Churners)",
-            "Fast & Accurate (ROC-AUC + Training Speed)",
+            "Fast & Accurate (F1 + Training Speed)",
         ],
         horizontal=True,
     )
 
     weight_presets = {
-        "Balanced (Recommended: F1 + ROC-AUC + Recall)": {
-            "F1-score": 0.30, "ROC-AUC": 0.25, "Recall": 0.20, "Precision": 0.10, "Accuracy": 0.10, "Training Time (s)": 0.05
+        "Balanced (Recommended: F1 + Recall + Accuracy)": {
+            "F1-score": 0.35, "Recall": 0.25, "Precision": 0.15, "Accuracy": 0.15, "Training Time (s)": 0.10
         },
         "Maximize F1-score": {
-            "F1-score": 0.60, "ROC-AUC": 0.20, "Recall": 0.10, "Precision": 0.10, "Accuracy": 0.0, "Training Time (s)": 0.0
+            "F1-score": 0.70, "Recall": 0.15, "Precision": 0.15, "Accuracy": 0.0, "Training Time (s)": 0.0
         },
         "Maximize Recall (Catch Maximum Churners)": {
-            "F1-score": 0.20, "ROC-AUC": 0.15, "Recall": 0.55, "Precision": 0.05, "Accuracy": 0.05, "Training Time (s)": 0.0
+            "F1-score": 0.25, "Recall": 0.60, "Precision": 0.05, "Accuracy": 0.10, "Training Time (s)": 0.0
         },
-        "Fast & Accurate (ROC-AUC + Training Speed)": {
-            "F1-score": 0.25, "ROC-AUC": 0.35, "Recall": 0.10, "Precision": 0.05, "Accuracy": 0.05, "Training Time (s)": 0.20
+        "Fast & Accurate (F1 + Training Speed)": {
+            "F1-score": 0.45, "Recall": 0.15, "Precision": 0.10, "Accuracy": 0.10, "Training Time (s)": 0.20
         },
     }
 
@@ -194,12 +200,12 @@ def render_model_comparison(results: dict, comparison_df: pd.DataFrame) -> str:
     st.success(
         f"**Recommended Best Model: {best_model_name}** "
         f"(Rank #1 | Composite Score: {best_row['Composite Score']:.3f} | "
-        f"F1: {best_row['F1-score']:.3f} | ROC-AUC: {best_row['ROC-AUC']:.3f} | "
-        f"Recall: {best_row['Recall']:.3f} | Accuracy: {best_row['Accuracy']:.3f})"
+        f"F1: {best_row['F1-score']:.3f} | Recall: {best_row['Recall']:.3f} | "
+        f"Precision: {best_row['Precision']:.3f} | Accuracy: {best_row['Accuracy']:.3f})"
     )
 
     display_cols = [
-        "Rank", "Model", "Composite Score", "F1-score", "ROC-AUC",
+        "Rank", "Model", "Composite Score", "F1-score",
         "Recall", "Precision", "Accuracy", "Overfit Gap (F1)", "Training Time (s)"
     ]
     st.dataframe(ranked[display_cols].round(4), width="stretch", hide_index=True)
@@ -208,7 +214,7 @@ def render_model_comparison(results: dict, comparison_df: pd.DataFrame) -> str:
     with col_a:
         melted = ranked.melt(
             id_vars="Model",
-            value_vars=["Accuracy", "Precision", "Recall", "F1-score", "ROC-AUC"],
+            value_vars=["Accuracy", "Precision", "Recall", "F1-score"],
             var_name="Metric",
             value_name="Score",
         )
@@ -218,30 +224,23 @@ def render_model_comparison(results: dict, comparison_df: pd.DataFrame) -> str:
             y="Score",
             color="Metric",
             barmode="group",
-            title="Test Metrics Across All 7 Models",
+            title="Test Metrics Across All 9 Models",
         )
         fig_bar.update_layout(height=400, xaxis_tickangle=-25)
         st.plotly_chart(fig_bar, width="stretch")
 
     with col_b:
-        fig_all_roc = go.Figure()
-        for name, m in results.items():
-            fig_all_roc.add_trace(
-                go.Scatter(
-                    x=m["ROC Curve"]["fpr"],
-                    y=m["ROC Curve"]["tpr"],
-                    mode="lines",
-                    name=f"{name} ({m['ROC-AUC']:.3f})",
-                )
-            )
-        fig_all_roc.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Baseline", line=dict(dash="dash", color="gray")))
-        fig_all_roc.update_layout(
-            title="ROC Curves Comparison",
-            xaxis_title="False Positive Rate",
-            yaxis_title="True Positive Rate",
-            height=400,
+        fig_time = px.bar(
+            ranked.sort_values("Training Time (s)", ascending=True),
+            x="Training Time (s)",
+            y="Model",
+            orientation="h",
+            color="F1-score",
+            title="Training Time vs F1-score",
+            color_continuous_scale="Teal",
         )
-        st.plotly_chart(fig_all_roc, width="stretch")
+        fig_time.update_layout(height=400)
+        st.plotly_chart(fig_time, width="stretch")
 
     return best_model_name
 

@@ -20,7 +20,6 @@ SUMMARY_COLUMNS = [
     "Precision",
     "Recall",
     "F1-score",
-    "ROC-AUC",
     "Train Accuracy",
     "Train F1",
     "Overfit Gap (F1)",
@@ -60,7 +59,7 @@ def run_training_pipeline() -> pd.DataFrame:
         saved_path = save_model(best_model, model_name)
         print(
             f"  Done in {metrics['Training Time (s)']}s | "
-            f"F1={metrics['F1-score']:.4f} | ROC-AUC={metrics['ROC-AUC']:.4f} | "
+            f"F1={metrics['F1-score']:.4f} | Acc={metrics['Accuracy']:.4f} | "
             f"Saved -> {saved_path.name}"
         )
         all_metrics[model_name] = metrics

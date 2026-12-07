@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline as ImbPipeline
-from sklearn.ensemble import RandomForestClassifier, StackingClassifier
+from sklearn.ensemble import BaggingClassifier, RandomForestClassifier, StackingClassifier, VotingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
@@ -18,8 +18,6 @@ from sklearn.metrics import (
     f1_score,
     precision_score,
     recall_score,
-    roc_auc_score,
-    roc_curve,
 )
 from sklearn.model_selection import GridSearchCV, RandomizedSearchCV, StratifiedKFold
 from sklearn.neighbors import KNeighborsClassifier
@@ -32,8 +30,8 @@ from src.preprocessing import build_preprocessor
 
 
 def get_model_configs() -> dict[str, dict[str, Any]]:
-    """Return all 7 classification models and their hyperparameter search spaces."""
-    stacking_estimators = [
+    """Return all 9 classification models and their hyperparameter search spaces."""
+    ensemble_estimators = [
         ("lr", LogisticRegression(C=1.0, max_iter=1000, random_state=RANDOM_STATE)),
         ("rf", RandomForestClassifier(n_estimators=150, max_depth=8, random_state=RANDOM_STATE, n_jobs=-1)),
         ("xgb", XGBClassifier(n_estimators=150, max_depth=4, learning_rate=0.05, random_state=RANDOM_STATE, eval_metric="logloss", n_jobs=-1)),
@@ -44,7 +42,6 @@ def get_model_configs() -> dict[str, dict[str, Any]]:
             "estimator": LogisticRegression(max_iter=1000, random_state=RANDOM_STATE),
             "param_grid": {
                 "classifier__C": [0.01, 0.1, 1.0, 10.0],
-                "classifier__penalty": ["l2"],
             },
             "search_type": "grid",
         },
@@ -77,6 +74,20 @@ def get_model_configs() -> dict[str, dict[str, Any]]:
             "search_type": "random",
             "n_iter": 10,
         },
+        "Bagging": {
+            "estimator": BaggingClassifier(
+                estimator=DecisionTreeClassifier(max_depth=8, random_state=RANDOM_STATE),
+                random_state=RANDOM_STATE,
+                n_jobs=-1,
+            ),
+            "param_grid": {
+                "classifier__n_estimators": [30, 60, 100],
+                "classifier__max_samples": [0.7, 1.0],
+                "classifier__max_features": [0.7, 1.0],
+            },
+            "search_type": "random",
+            "n_iter": 6,
+        },
         "Random Forest": {
             "estimator": RandomForestClassifier(random_state=RANDOM_STATE, n_jobs=-1),
             "param_grid": {
@@ -98,9 +109,20 @@ def get_model_configs() -> dict[str, dict[str, Any]]:
             "search_type": "random",
             "n_iter": 8,
         },
+        "Voting": {
+            "estimator": VotingClassifier(
+                estimators=ensemble_estimators,
+                voting="soft",
+                n_jobs=-1,
+            ),
+            "param_grid": {
+                "classifier__weights": [(1, 1, 1), (1, 2, 2), (1, 1, 2)],
+            },
+            "search_type": "grid",
+        },
         "Stacking": {
             "estimator": StackingClassifier(
-                estimators=stacking_estimators,
+                estimators=ensemble_estimators,
                 final_estimator=LogisticRegression(max_iter=1000, random_state=RANDOM_STATE),
                 cv=3,
                 n_jobs=-1,
@@ -161,10 +183,6 @@ def train_and_evaluate_model(
 
     y_train_pred = best_model.predict(X_train)
     y_test_pred = best_model.predict(X_test)
-    y_test_proba = best_model.predict_proba(X_test)[:, 1]
-    y_train_proba = best_model.predict_proba(X_train)[:, 1]
-
-    fpr, tpr, _ = roc_curve(y_test, y_test_proba)
 
     train_f1 = float(f1_score(y_train, y_train_pred))
     test_f1 = float(f1_score(y_test, y_test_pred))
@@ -179,17 +197,14 @@ def train_and_evaluate_model(
         "Precision": float(precision_score(y_test, y_test_pred)),
         "Recall": float(recall_score(y_test, y_test_pred)),
         "F1-score": test_f1,
-        "ROC-AUC": float(roc_auc_score(y_test, y_test_proba)),
         "Train Accuracy": train_acc,
         "Train F1": train_f1,
-        "Train ROC-AUC": float(roc_auc_score(y_train, y_train_proba)),
         "Overfit Gap (F1)": round(train_f1 - test_f1, 4),
         "Overfit Gap (Acc)": round(train_acc - test_acc, 4),
         "Training Time (s)": round(training_time, 2),
         "Confusion Matrix": confusion_matrix(y_test, y_test_pred).tolist(),
         "Classification Report": classification_report(y_test, y_test_pred, target_names=["No Churn", "Churn"]),
         "Classification Report Dict": classification_report(y_test, y_test_pred, target_names=["No Churn", "Churn"], output_dict=True),
-        "ROC Curve": {"fpr": fpr.tolist(), "tpr": tpr.tolist()},
     }
 
     return best_model, metrics
@@ -217,12 +232,11 @@ def compute_composite_ranking(
     """Rank models using weighted multi-criteria normalization (higher is better)."""
     if weights is None:
         weights = {
-            "F1-score": 0.30,
-            "ROC-AUC": 0.25,
-            "Recall": 0.20,
-            "Precision": 0.10,
-            "Accuracy": 0.10,
-            "Training Time (s)": 0.05,
+            "F1-score": 0.35,
+            "Recall": 0.25,
+            "Precision": 0.15,
+            "Accuracy": 0.15,
+            "Training Time (s)": 0.10,
         }
 
     ranked = results_df.copy()

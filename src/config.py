@@ -43,7 +43,9 @@ MODEL_FILE_MAP: dict[str, str] = {
     "SVM": "svm.joblib",
     "KNN": "knn.joblib",
     "Decision Tree": "decision_tree.joblib",
+    "Bagging": "bagging.joblib",
     "Random Forest": "random_forest.joblib",
     "XGBoost": "xgboost.joblib",
+    "Voting": "voting.joblib",
     "Stacking": "stacking.joblib",
 }

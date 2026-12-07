@@ -40,8 +40,10 @@ A complete, modular, and deployment-ready Machine Learning classification projec
     ├── svm.joblib
     ├── knn.joblib
     ├── decision_tree.joblib
+    ├── bagging.joblib
     ├── random_forest.joblib
     ├── xgboost.joblib
+    ├── voting.joblib
     ├── stacking.joblib
     ├── evaluation_results.joblib
     └── comparison_table.csv
@@ -63,18 +65,20 @@ A complete, modular, and deployment-ready Machine Learning classification projec
 
 ## 4. Model Comparison Results (Test Set)
 
-| Rank | Model | Accuracy | Precision | Recall | F1-score | ROC-AUC | Overfit Gap (F1) | Time (s) | Composite Score |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | **Random Forest** | 0.7559 | 0.5272 | 0.7781 | 0.6285 | 0.8393 | 0.0213 | 6.62 | **0.8707** |
-| 2 | **XGBoost** | 0.7651 | 0.5413 | 0.7540 | **0.6302** | 0.8409 | 0.0154 | 5.85 | 0.8686 |
-| 3 | **Stacking** | **0.7722** | **0.5556** | 0.7086 | 0.6228 | **0.8431** | 0.0559 | 9.71 | 0.7301 |
-| 4 | **Logistic Regression** | 0.7367 | 0.5026 | 0.7834 | 0.6123 | 0.8391 | 0.0243 | 12.15 | 0.6737 |
-| 5 | **SVM** | 0.7530 | 0.5247 | 0.7380 | 0.6133 | 0.8220 | 0.0422 | 61.22 | 0.4736 |
-| 6 | **KNN** | 0.7161 | 0.4788 | **0.7861** | 0.5951 | 0.8166 | 0.0573 | 2.81 | 0.3310 |
-| 7 | **Decision Tree** | 0.7296 | 0.4938 | 0.7487 | 0.5951 | 0.8037 | **0.0115** | **1.53** | 0.1970 |
+| Rank | Model | Accuracy | Precision | Recall | F1-score | Overfit Gap (F1) | Time (s) | Composite Score |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1 | **Random Forest** | 0.7559 | 0.5272 | 0.7781 | 0.6285 | 0.0213 | 12.88 | **0.8490** |
+| 2 | **XGBoost** | 0.7651 | 0.5413 | 0.7540 | **0.6302** | 0.0154 | 11.43 | 0.8415 |
+| 3 | **Stacking** | **0.7722** | **0.5556** | 0.7086 | 0.6228 | 0.0559 | 19.86 | 0.6605 |
+| 4 | **Bagging** | 0.7686 | 0.5494 | 0.7139 | 0.6209 | 0.0892 | 11.81 | 0.6450 |
+| 5 | **Voting** | 0.7601 | 0.5352 | 0.7326 | 0.6185 | 0.0501 | 6.13 | 0.6359 |
+| 6 | **Logistic Regression** | 0.7367 | 0.5026 | 0.7834 | 0.6123 | 0.0243 | 13.83 | 0.6044 |
+| 7 | **SVM** | 0.7530 | 0.5247 | 0.7380 | 0.6133 | 0.0422 | 110.54 | 0.4652 |
+| 8 | **KNN** | 0.7161 | 0.4788 | **0.7861** | 0.5951 | 0.0573 | 7.24 | 0.3461 |
+| 9 | **Decision Tree** | 0.7296 | 0.4938 | 0.7487 | 0.5951 | **0.0115** | **2.69** | 0.2947 |
 
 **Why Random Forest / XGBoost win**:
-Under balanced multi-criteria weighting (F1-score 30%, ROC-AUC 25%, Recall 20%, Precision 10%, Accuracy 10%, Training Time 5%), **Random Forest** (0.8707) and **XGBoost** (0.8686) lead clearly: both achieve strong F1 (~0.63) and ROC-AUC (~0.84), high Recall (~75–78% of churners caught), minimal overfitting (Train–Test F1 gap < 0.022), and fast training (~6 seconds).
+Under balanced multi-criteria weighting (F1-score 35%, Recall 25%, Precision 15%, Accuracy 15%, Training Time 10%), **Random Forest** (0.8490) and **XGBoost** (0.8415) lead clearly: both achieve strong F1 (~0.63), high Recall (~75–78% of churners caught), minimal overfitting (Train–Test F1 gap < 0.022), and fast training (~11–13 seconds).
 
 ---
 
@@ -111,17 +115,19 @@ streamlit run app.py
 2. **Analyse & Exploration**: "We check data types, find 11 blank `TotalCharges` values (all new customers with `tenure = 0`), confirm no duplicates, and observe a 73.5% / 26.5% class imbalance — meaning Accuracy alone would be misleading."
 3. **Preprocessing**: "We use a `ColumnTransformer` to impute + scale numeric features and one-hot encode categoricals, and we place `SMOTE` inside an `imblearn` Pipeline so synthetic minority samples are only created on training folds — guaranteeing zero data leakage."
 4. **Split**: "We use an 80/20 stratified split with `random_state=42` so train and test sets have the exact same churn proportion and reproducible results."
-5. **Modeling**: "We tune 7 algorithms individually with 5-fold stratified cross-validation (`GridSearchCV`/`RandomizedSearchCV`) and check Train vs Test F1 to verify there is no overfitting."
-6. **Evaluation**: "We compare all models using F1-score, ROC-AUC, Recall, Precision, Accuracy, and training time, then save every pipeline with `joblib` for the Streamlit app."
+5. **Modeling**: "We tune 9 algorithms individually with 5-fold stratified cross-validation (`GridSearchCV`/`RandomizedSearchCV`) and check Train vs Test F1 to verify there is no overfitting."
+6. **Evaluation**: "We compare all models using F1-score, Recall, Precision, Accuracy, and training time, then save every pipeline with `joblib` for the Streamlit app."
 
 ### Algorithm Pros & Cons Cheat Sheet
 
 | Algorithm | How it works (1 sentence) | Pros | Cons |
 | :--- | :--- | :--- | :--- |
 | **Logistic Regression** | Models the log-odds of churn as a linear combination of features. | Fast, interpretable coefficients, strong baseline, low overfitting. | Cannot capture complex non-linear feature interactions. |
-| **SVM** | Finds the widest-margin boundary between classes (using RBF/linear kernels). | Effective in high-dimensional spaces after One-Hot Encoding. | Slowest to train (61s), sensitive to scaling and hyperparameters. |
+| **SVM** | Finds the widest-margin boundary between classes (using RBF/linear kernels). | Effective in high-dimensional spaces after One-Hot Encoding. | Slowest to train (~110s), sensitive to scaling and hyperparameters. |
 | **KNN** | Classifies a point by majority vote of its *k* nearest neighbors. | Simple, non-parametric, no training assumptions. | Sensitive to feature scaling, higher overfitting gap, slower prediction at scale. |
-| **Decision Tree** | Splits data recursively on the most informative feature thresholds. | Very fast (1.5s), easy to visualize and explain rules. | Lower accuracy/AUC alone; prone to overfitting if unpruned. |
-| **Random Forest (Bagging)** | Trains many independent trees on random subsets and averages their votes. | High accuracy & recall, robust to noise/outliers, low overfitting. | Less interpretable than a single tree, larger model size. |
+| **Decision Tree** | Splits data recursively on the most informative feature thresholds. | Very fast (2.7s), easy to visualize and explain rules. | Lower accuracy alone; prone to overfitting if unpruned. |
+| **Bagging** | Trains multiple Decision Trees on bootstrap samples (random subsets with replacement) and averages votes. | Reduces variance of a single Decision Tree, improves accuracy (0.7686). | Slightly higher train–test gap than Random Forest since all features are considered at each split. |
+| **Random Forest (Bagging)** | Trains many independent trees on random subsets of rows and features and averages votes. | High accuracy & recall, robust to noise/outliers, very low overfitting. | Less interpretable than a single tree, larger model size. |
 | **XGBoost (Boosting)** | Builds trees sequentially where each tree corrects the previous one's errors. | Top F1-score (0.6302), fast, handles complex patterns well. | More hyperparameters to tune, slightly harder to explain to non-technical audiences. |
-| **Stacking** | Combines predictions from LR, RF, and XGBoost using a meta-learner. | Highest ROC-AUC (0.8431) and Accuracy (0.7722) by combining diverse models. | Slower training/inference, higher complexity, slightly larger train-test gap. |
+| **Voting (Ensembling)** | Averages predicted probabilities from LR, RF, and XGBoost (soft voting). | Fast (6.1s), reduces individual model bias, simple ensemble concept. | Treats base models with fixed weights instead of learning how to combine them. |
+| **Stacking (Ensembling)** | Combines predictions from LR, RF, and XGBoost using a meta-learner. | Highest Accuracy (0.7722) and Precision (0.5556) by combining diverse models. | Slower training/inference, higher complexity, slightly larger train-test gap. |
